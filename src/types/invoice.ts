@@ -3,6 +3,14 @@ export interface BillingDocRef {
   id: number;
 }
 
+export const PAYMENT_METHODS = ["PUE", "PPD"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  PUE: "PUE · Pago en una sola exhibición",
+  PPD: "PPD · Pago diferido o en parcialidades",
+};
+
 export const INVOICE_STATUSES = ["pending", "active", "cancel_pending", "canceled", "failed"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
@@ -96,12 +104,13 @@ export interface InvoiceDTO {
   subtotal: string | number;
   iva: string | number;
   total: string | number;
-  payment_method: string;
+  payment_method: PaymentMethod;
   payment_form: string;
   error_message?: string | null;
   registration_date: string;
   canceled_date: string | null;
   items?: InvoiceItemDTO[];
+  complements?: PaymentComplementDTO[];
 }
 
 export interface QuoteBillingLineDTO {
@@ -139,6 +148,7 @@ export interface QuoteBillingSummaryDTO {
   subtotal: number;
   invoiced: number;
   remaining: number;
+   paid: number;
   client: QuoteBillingClientDTO | null;
   lines: QuoteBillingLineDTO[];
   invoices: InvoiceDTO[];
@@ -195,12 +205,14 @@ export interface Invoice {
   subtotal: number;
   iva: number;
   total: number;
-  paymentMethod: string;
+  balance: number;
+  paymentMethod: PaymentMethod;
   paymentForm: string;
   errorMessage: string | null;
   registrationDate: string;
   canceledDate: string | null;
   items: InvoiceItem[];
+  complements: PaymentComplement[];
 }
 
 export interface QuoteBillingLine {
@@ -240,6 +252,7 @@ export interface QuoteBillingSummary {
   subtotal: number;
   invoiced: number;
   remaining: number;
+  paid: number;
   client: QuoteBillingClient | null;
   lines: QuoteBillingLine[];
   invoices: Invoice[];
@@ -269,6 +282,7 @@ export interface IssueInvoiceItem {
 interface IssueInvoiceBase {
   
   cfdiUse?: string;
+  paymentMethod: PaymentMethod;
 }
 
 export type IssueInvoicePayload =
@@ -295,4 +309,49 @@ export interface CancelInvoicePayload {
 export interface CancelInvoiceResult {
   status: "canceled" | "cancel_pending";
   message?: string;
+}
+
+export interface PaymentComplementDTO {
+  id: number;
+  invoiceId: number;
+  status: InvoiceStatus;
+  folio: string | null;
+  uuid: string | null;
+  payment_date: string;
+  payment_form: string;
+  amount: string | number;
+  partiality_number: number;
+  previous_balance: string | number;
+  new_balance: string | number;
+  error_message?: string | null;
+  registration_date: string;
+  canceled_date: string | null;
+}
+
+export interface PaymentComplement {
+  id: number;
+  invoiceId: number;
+  status: InvoiceStatus;
+  folio: string | null;
+  uuid: string | null;
+  paymentDate: string;
+  paymentForm: string;
+  amount: number;
+  partialityNumber: number;
+  previousBalance: number;
+  newBalance: number;
+  errorMessage: string | null;
+  registrationDate: string;
+  canceledDate: string | null;
+}
+
+export interface PaymentFormOption {
+  value: string;
+  name: string;
+}
+
+export interface IssuePaymentComplementPayload {
+  paymentDate: string;
+  paymentForm: string;
+  amount: number;
 }

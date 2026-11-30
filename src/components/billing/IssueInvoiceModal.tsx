@@ -1,10 +1,11 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef,useEffect } from "react";
 import { AlertTriangle, Loader2, X } from "lucide-react";
-import type { Invoice, InvoiceMode, IssueInvoicePayload, QuoteBillingSummary } from "../../types/invoice";
+import type { Invoice, InvoiceMode, IssueInvoicePayload, PaymentMethod, QuoteBillingSummary } from "../../types/invoice";
 import { useCfdiUses } from "../../hooks/useBilling";
 import { calcTotals, formatMoney, INVOICE_MODE_LABEL, round2, toApiError } from "../../utils/invoiceUtils";
 import { getSwal, showApiError, toast } from "../../utils/swal";
 import { TotalsPreview } from "./TotalsPreview";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from "../../types/invoice";
 
 type Props = {
     summary: QuoteBillingSummary;
@@ -14,6 +15,12 @@ type Props = {
 };
 
 const MODES: InvoiceMode[] = ["full", "items", "amount"];
+
+function suggestPaymentMethod(summary: QuoteBillingSummary, invoiceSubtotal: number): PaymentMethod {
+  const alreadyInvoiced = calcTotals(summary.invoiced).total;
+  const thisInvoice = calcTotals(invoiceSubtotal).total;
+  return round2(summary.paid) >= round2(alreadyInvoiced + thisInvoice) ? "PUE" : "PPD";
+}
 
 export function IssueInvoiceModal({ summary, onClose, onIssue, onIssued }: Props) {
   const isSale = summary.type === "sale";
@@ -28,7 +35,7 @@ export function IssueInvoiceModal({ summary, onClose, onIssue, onIssued }: Props
   const [description, setDescription] = useState(isSale ? "Venta de uniformes" : "Anticipo de uniformes");
   const [cfdiUse, setCfdiUse] = useState(summary.client?.cfdiUse || "G03");
   const [attemptedSave, setAttemptedSave] = useState(false);
-  
+
 
   const missing = useMemo(() => {
     const c = summary.client;
@@ -66,6 +73,15 @@ export function IssueInvoiceModal({ summary, onClose, onIssue, onIssued }: Props
       );
     return round2(Number(amount) || 0);
   }, [mode, pendingLines, summary.lines, selected, amount]);
+  
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() =>
+  suggestPaymentMethod(summary, previewSubtotal),
+);
+const [paymentTouched, setPaymentTouched] = useState(false);
+
+useEffect(() => {
+  if (!paymentTouched) setPaymentMethod(suggestPaymentMethod(summary, previewSubtotal));
+}, [previewSubtotal, paymentTouched, summary]);
 
   const formError = useMemo(() => {
     if (mode === "full" && pendingLines.length === 0) return "No hay artículos pendientes";
@@ -83,18 +99,20 @@ export function IssueInvoiceModal({ summary, onClose, onIssue, onIssued }: Props
     return null;
   }, [mode, pendingLines.length, selected, itemErrors, amount, summary.remaining, description, cfdiUse]);
 
-  const buildPayload = (): IssueInvoicePayload => {
-    if (mode === "items")
-      return {
-        mode,
-        cfdiUse,
-        items: summary.lines
-          .filter((l) => selected[l.detailId]?.checked)
-          .map((l) => ({ detailId: l.detailId, quantity: Number(selected[l.detailId].qty) })),
-      };
-    if (mode === "amount") return { mode, cfdiUse, amount: round2(Number(amount)), description: description.trim() };
-    return { mode, cfdiUse };
-  };
+const buildPayload = (): IssueInvoicePayload => {
+  if (mode === "items")
+    return {
+      mode,
+      cfdiUse,
+      paymentMethod,
+      items: summary.lines
+        .filter((l) => selected[l.detailId]?.checked)
+        .map((l) => ({ detailId: l.detailId, quantity: Number(selected[l.detailId].qty) })),
+    };
+  if (mode === "amount")
+    return { mode, cfdiUse, paymentMethod, amount: round2(Number(amount)), description: description.trim() };
+  return { mode, cfdiUse, paymentMethod };
+};
   
   const [submitting, setSubmitting] = useState(false);
 const submittingRef = useRef(false);
@@ -114,7 +132,8 @@ const submittingRef = useRef(false);
       <b>Subtotal:</b> ${formatMoney(t.subtotal)}<br/>
       <b>IVA 16%:</b> ${formatMoney(t.iva)}<br/>
       <b>Total:</b> ${formatMoney(t.total)}<br/>
-      <b>Uso del CFDI:</b> ${cfdiUse} ${useName}</div>`,
+      <b>Uso del CFDI:</b> ${cfdiUse} ${useName}<br/>
+      <b>Método de pago:</b> ${PAYMENT_METHOD_LABELS[paymentMethod]}</div>`,
     showCancelButton: true,
     confirmButtonText: "Emitir",
     cancelButtonText: "Revisar",
@@ -125,7 +144,7 @@ const submittingRef = useRef(false);
   submittingRef.current = true;
   setSubmitting(true);
   try {
-    const inv = await onIssue(buildPayload());   // única llamada
+    const inv = await onIssue(buildPayload());   
     await toast("success", `Factura ${inv.folio ?? ""} emitida`);
     onIssued();
     onClose();
@@ -300,6 +319,36 @@ const submittingRef = useRef(false);
             <span className="mt-1 block text-xs text-amber-700">Si se elige mal hay que cancelar y volver a emitir.</span>
           </label>
 
+          <label className="block text-sm">
+            <span className="font-medium text-slate-700">Método de pago</span>
+            <select
+              value={paymentMethod}
+              onChange={(e) => {
+                setPaymentTouched(true);
+                setPaymentMethod(e.target.value as PaymentMethod);
+              }}
+              className={`mt-1 bg-white ${inputCls(false)}`}
+            >
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>
+              ))}
+            </select>
+            {paymentMethod === "PPD" ? (
+              <span className="mt-1 block text-xs text-amber-700">
+                Forma de pago 99 (Por definir). Deberás emitir un complemento de pago por cada cobro posterior.
+              </span>
+            ) : (
+              <span className="mt-1 block text-xs text-slate-500">
+                Se usará la forma de pago real registrada en el documento.
+              </span>
+            )}
+          </label>
+          {paymentMethod === "PUE" && suggestPaymentMethod(summary, previewSubtotal) === "PPD" && (
+              <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                Aún no hay pagos registrados que cubran esta factura. Si el cliente no ha pagado, usa PPD.
+              </p>
+            )}
           <TotalsPreview subtotal={previewSubtotal} remaining={summary.remaining} />
 
           {attemptedSave && formError && <p className="text-sm font-medium text-red-600">{formError}</p>}

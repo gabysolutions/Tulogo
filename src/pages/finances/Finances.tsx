@@ -79,6 +79,7 @@ export default function FinancePage() {
               payments={data.paymentAmount}
               expenses={data.expenseAmount}
               month={month}
+              pending={data.pendingPayments}
             />
 
           <section className="grid gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">

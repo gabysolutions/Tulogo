@@ -54,10 +54,18 @@ export interface CurrentDay {
   utility: number;
 }
 
+export interface PendingPayments {
+  documents: number;
+  total_pending: number;
+  quotes_pending: number;
+  sales_pending: number;
+}
+
 export interface FinanceDashboard {
   paymentAmount: number;
   expenseAmount: number;
   utility: number;
+  pendingPayments: PendingPayments;
   payments: Payment[];
   expenses: Expense[];
   monthlyExpenses: MonthlyExpenses;

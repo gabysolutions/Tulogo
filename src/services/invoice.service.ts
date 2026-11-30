@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import { http } from "./http";
-import { folioFromId, getBillingState } from "../utils/invoiceUtils";
+import { folioFromId, getBillingState,round2 } from "../utils/invoiceUtils";
 import type {
   BillingQuotesResponse,
   BillingQuotesResponseDTO,
@@ -22,6 +22,10 @@ import type {
   QuoteBillingSummaryDTO,
   SendInvoicePayload,
   SendInvoiceResult,
+    IssuePaymentComplementPayload,   
+  PaymentComplement,              
+  PaymentComplementDTO,            
+  PaymentFormOption,       
    BillingSource,
 } from "../types/invoice";
 import { folioFromId as saleFolioFromId } from "../utils/folio";
@@ -129,7 +133,37 @@ function mapInvoiceItem(dto: InvoiceItemDTO): InvoiceItem {
   };
 }
 
+function mapPaymentComplement(dto: PaymentComplementDTO): PaymentComplement {
+  return {
+    id: dto.id,
+    invoiceId: dto.invoiceId,
+    status: dto.status,
+    folio: dto.folio ?? null,
+    uuid: dto.uuid ?? null,
+    paymentDate: dto.payment_date,
+    paymentForm: dto.payment_form,
+    amount: toNumber(dto.amount),
+    partialityNumber: toNumber(dto.partiality_number),
+    previousBalance: toNumber(dto.previous_balance),
+    newBalance: toNumber(dto.new_balance),
+    errorMessage: dto.error_message ?? null,
+    registrationDate: dto.registration_date,
+    canceledDate: dto.canceled_date ?? null,
+  };
+}
+
+
+
 function mapInvoice(dto: InvoiceDTO): Invoice {
+    const total = toNumber(dto.total);
+  const complements = (dto.complements ?? []).map(mapPaymentComplement);
+  const isPpd = dto.payment_method === "PPD";
+
+  const applied = complements
+    .filter((c) => c.status !== "canceled" && c.status !== "failed")
+    .reduce((sum, c) => sum + c.amount, 0);
+
+
   return {
     id: dto.id,
     status: dto.status,
@@ -137,13 +171,15 @@ function mapInvoice(dto: InvoiceDTO): Invoice {
     uuid: dto.uuid ?? null,
     subtotal: toNumber(dto.subtotal),
     iva: toNumber(dto.iva),
-    total: toNumber(dto.total),
-    paymentMethod: dto.payment_method,
+    total, 
+    paymentMethod: dto.payment_method === "PPD" ? "PPD" : "PUE",
     paymentForm: dto.payment_form,
     errorMessage: dto.error_message ?? null,
     registrationDate: dto.registration_date,
     canceledDate: dto.canceled_date ?? null,
     items: (dto.items ?? []).map(mapInvoiceItem),
+     complements,
+    balance: isPpd ? Math.max(round2(total - applied), 0) : 0,
   };
 }
 
@@ -177,6 +213,7 @@ function mapSummary(dto: QuoteBillingSummaryDTO): QuoteBillingSummary {
     subtotal: toNumber(dto.subtotal),
     invoiced: toNumber(dto.invoiced),
     remaining: toNumber(dto.remaining),
+    paid: toNumber(dto.paid), 
     client: dto.client
       ? {
           id: dto.client.id,
@@ -298,3 +335,61 @@ export const getSaleBilling = (saleId: number) => getDocumentBilling("sale", sal
 export const issueInvoice = (quoteId: number, payload: IssueInvoicePayload) =>
   issueDocumentInvoice("quote", quoteId, payload);
 
+export function getPaymentComplements(invoiceId: number): Promise<PaymentComplement[]> {
+  return run(async () => {
+    const { data } = await http.get<PaymentComplementDTO[]>(`/invoice/${invoiceId}/complements`);
+    return data.map(mapPaymentComplement);
+  });
+}
+
+export function issuePaymentComplement(
+  invoiceId: number,
+  payload: IssuePaymentComplementPayload
+): Promise<PaymentComplement> {
+  return run(async () => {
+    const { data } = await http.post<PaymentComplementDTO>(`/invoice/${invoiceId}/complements`, payload);
+    return mapPaymentComplement(data);
+  });
+}
+
+export function getComplementPdf(id: number): Promise<Blob> {
+  return run(async () => {
+    const { data } = await http.get<Blob>(`/invoice/complements/${id}/pdf`, { responseType: "blob" });
+    return data;
+  });
+}
+
+export function getComplementXml(id: number): Promise<Blob> {
+  return run(async () => {
+    const { data } = await http.get<Blob>(`/invoice/complements/${id}/xml`, { responseType: "blob" });
+    return data;
+  });
+}
+
+export function sendComplement(id: number, payload: SendInvoicePayload): Promise<SendInvoiceResult> {
+  return run(async () => {
+    const { data } = await http.post<SendInvoiceResult>(`/invoice/complements/${id}/send`, payload);
+    return data;
+  });
+}
+
+export function cancelComplement(id: number, payload: CancelInvoicePayload): Promise<CancelInvoiceResult> {
+  return run(async () => {
+    const { data } = await http.delete<CancelInvoiceResult>(`/invoice/complements/${id}`, { data: payload });
+    return data;
+  });
+}
+
+export function getPaymentForms(): Promise<PaymentFormOption[]> {
+  return run(async () => {
+    const { data } = await http.get<Record<string, unknown>[]>("/invoice/catalogs/payment-forms");
+
+    return (Array.isArray(data) ? data : [])
+      .map((raw) => {
+        const value = String(raw.Value ?? raw.value ?? raw.Id ?? raw.id ?? "").trim();
+        const name = String(raw.Name ?? raw.name ?? raw.Description ?? raw.description ?? value).trim();
+        return { value, name };
+      })
+      .filter((option) => option.value !== "" && option.value !== "99"); // 99 no aplica a un pago real
+  });
+}

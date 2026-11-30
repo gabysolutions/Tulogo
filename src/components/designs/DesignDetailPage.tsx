@@ -325,7 +325,7 @@ export default function DesignDetailPage() {
     ? "Completa el detalle de cada artículo (equipo y tipo de impresión)"
     : "Sube o reemplaza la propuesta de diseño de cada artículo";
 
-  // La propuesta se puede quitar/reemplazar también en PENDING (antes de enviar a revisión).
+
   const canDeleteProposal =
     (isDesigner || isAdmin) &&
     proposal.length > 0 &&

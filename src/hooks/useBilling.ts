@@ -12,6 +12,8 @@ import type {
   IssueInvoicePayload,
   QuoteBillingSummary,
   SendInvoicePayload,
+  IssuePaymentComplementPayload,
+  PaymentFormOption,
 } from "../types/invoice";
 import { toApiError } from "../utils/invoiceUtils";
 
@@ -94,11 +96,59 @@ export function useBilling(query: BillingQuotesQuery) {
   const downloadXml = useCallback(async (invoiceId: number, folio?: string | null) => {
     downloadBlob(await service.getInvoiceXml(invoiceId), `factura-${folio ?? invoiceId}.xml`);
   }, []);
+  
+  const issueComplement = useCallback(
+    async (invoiceId: number, payload: IssuePaymentComplementPayload) => {
+      const res = await service.issuePaymentComplement(invoiceId, payload);
+      void refresh();
+      return res;
+    },
+    [refresh],
+  );
 
-  return { rows, stats, pagination, loading, error, refresh, issue, cancel, send, downloadPdf, downloadXml };
+  const cancelComplement = useCallback(
+    async (complementId: number, payload: CancelInvoicePayload) => {
+      const res = await service.cancelComplement(complementId, payload);
+      void refresh();
+      return res;
+    },
+    [refresh],
+  );
+
+  const sendComplement = useCallback(
+    (complementId: number, payload: SendInvoicePayload) =>
+      service.sendComplement(complementId, payload),
+    [],
+  );
+
+  const downloadComplementPdf = useCallback(async (complementId: number) => {
+    const win = window.open("", "_blank");
+    try {
+      openBlob(await service.getComplementPdf(complementId), win);
+    } catch (e) {
+      win?.close();
+      throw toApiError(e);
+    }
+  }, []);
+
+  const downloadComplementXml = useCallback(
+    async (complementId: number, folio?: string | null) => {
+      downloadBlob(
+        await service.getComplementXml(complementId),
+        `complemento-${folio ?? complementId}.xml`,
+      );
+    },
+    [],
+  );
+
+  return { rows, stats, pagination, loading, error,
+     refresh, issue, cancel, send, downloadPdf, downloadXml,
+    issueComplement, cancelComplement, sendComplement,
+    downloadComplementPdf, downloadComplementXml, };
 }
 
-export type BillingActions = Pick<ReturnType<typeof useBilling>, "issue" | "cancel" | "send" | "downloadPdf" | "downloadXml">;
+export type BillingActions = Pick<ReturnType<typeof useBilling>, "issue" | "cancel" | "send" | "downloadPdf" | "downloadXml"| "issueComplement" | "cancelComplement" | "sendComplement"
+  | "downloadComplementPdf" | "downloadComplementXml">;
 
 export function useDocumentBilling(doc: BillingDocRef | null) {
   const [summary, setSummary] = useState<QuoteBillingSummary | null>(null);
@@ -145,4 +195,19 @@ export function useCfdiUses() {
     };
   }, []);
   return uses;
+}
+
+export function usePaymentForms() {
+  const [forms, setForms] = useState<PaymentFormOption[]>([]);
+  useEffect(() => {
+    let alive = true;
+    service
+      .getPaymentForms()
+      .then((f) => alive && setForms(f))
+      .catch(() => alive && setForms([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return forms;
 }
