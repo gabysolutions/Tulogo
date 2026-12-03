@@ -1,3 +1,13 @@
+export type QuotePaymentFilter = "debt" | "settled";
+
+export interface QuotesSummary {
+  total: number;
+  accepted: number;
+  pending: number;
+  receivable: number;
+  settled: number;
+}
+
 export interface QuoteDetail {
   detailId: number;
   articleId: number | null;
@@ -28,6 +38,9 @@ export interface Quote {
   status: QuoteStatus;
   registrationDate: string;
   settledDate?: string;
+  orderId: number | null;
+  orderStatus: number | null;
+  pieces: number;
   details: QuoteDetail[];
 }
 

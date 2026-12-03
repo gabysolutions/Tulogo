@@ -12,7 +12,7 @@ import type {
   QuoteStatus,
   QuoteAcceptResponse,
     QuoteIvaResponse,
-    QuoteArticlePayload
+    QuoteArticlePayload,QuotePaymentFilter,QuotesSummary
 } from "../types/quote";
 
 
@@ -44,6 +44,9 @@ interface QuoteListItemDTO {
   priority: string;
   status: number;
   client: string;
+  orderId: number | null;
+  orderStatus: number | null;
+  pieces: number | null;
   detail: QuoteDetailDTO[];
 }
 
@@ -85,6 +88,9 @@ interface QuoteByIdDTO {
   status: number;
   client: string;
   settled_date?: string | null;
+  orderId: number | null;
+  orderStatus: number | null;
+  pieces: number | null;
   details: QuoteByIdDetailDTO[];
 }
 
@@ -94,6 +100,17 @@ interface MessageResponse {
 
 function folioFromId(id: number): string {
   return `COT-${String(id).padStart(4, "0")}`;
+}
+
+function mapOrderFields(
+  dto: { orderId: number | null; orderStatus: number | null; pieces: number | null },
+  details: { amount: number }[]
+) {
+  return {
+    orderId: dto.orderId,
+    orderStatus: dto.orderStatus,
+    pieces: Number(dto.pieces ?? details.reduce((sum, d) => sum + Number(d.amount), 0)),
+  };
 }
 
 function buildArticles(articles: QuoteArticlePayload[]) {
@@ -151,6 +168,7 @@ function mapQuoteListItem(dto: QuoteListItemDTO): Quote {
     status: dto.status as QuoteStatus,
     registrationDate: dto.registration_date,
     details: dto.detail.map(mapDetail),
+     ...mapOrderFields(dto, dto.detail),
   };
 }
 
@@ -173,6 +191,7 @@ function mapQuoteById(dto: QuoteByIdDTO): Quote {
     registrationDate: dto.registration_date,
     settledDate: dto.settled_date ?? undefined,
     details: dto.details.map(mapByIdDetail),
+     ...mapOrderFields(dto, dto.details),
   };
 }
 
@@ -218,6 +237,7 @@ export interface GetQuotesParams {
   priority?: string;
   status?: number;
   page?: number;
+    payment?: QuotePaymentFilter;
 }
 
 export async function getQuotes(params: GetQuotesParams = {}): Promise<QuotesResponse> {
@@ -281,3 +301,7 @@ export async function createQuoteShareLink(id: number): Promise<string> {
   return data.url;
 }
 
+export async function getQuotesSummary(): Promise<QuotesSummary> {
+  const { data } = await http.get<QuotesSummary>("/quote/summary");
+  return data;
+}

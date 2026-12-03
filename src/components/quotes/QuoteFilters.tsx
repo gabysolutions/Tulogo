@@ -1,6 +1,13 @@
-import { Search,  RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Filter, RotateCcw, Search } from "lucide-react";
 
-import { QuotePriority, QuoteStatus } from "../../types/quote";
+import { QuotePriority, QuoteStatus, type QuotePaymentFilter } from "../../types/quote";
+
+const PAYMENT_OPTIONS: { value: QuotePaymentFilter | "all"; label: string }[] = [
+  { value: "all", label: "Todas" },
+  { value: "debt", label: "Solo con adeudo" },
+  { value: "settled", label: "Solo liquidadas" },
+];
 
 interface Props {
   priority: QuotePriority | "all";
@@ -8,6 +15,8 @@ interface Props {
   status: number | "all";
   dateFrom: string;
   dateTo: string;
+  payment: QuotePaymentFilter | "all";
+  onPaymentChange: (value: QuotePaymentFilter | "all") => void;
   onSearch: (value: string) => void;
   onStatusChange: (value: number | "all") => void;
   onPriorityChange: (value: QuotePriority | "all") => void;
@@ -22,6 +31,8 @@ export default function QuoteFilters({
   status,
   dateFrom,
   dateTo,
+  payment,
+  onPaymentChange,
   onSearch,
   onStatusChange,
   onPriorityChange,
@@ -29,9 +40,13 @@ export default function QuoteFilters({
   onDateToChange,
   onClearFilters,
 }: Props) {
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const paymentLabel =
+    payment === "all" ? "Por cobrar" : PAYMENT_OPTIONS.find((o) => o.value === payment)?.label;
+
   return (
     <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center">
         {/* Buscar */}
         <div className="relative flex-1">
           <Search
@@ -92,7 +107,7 @@ export default function QuoteFilters({
           />
         </div>
 
-        {/* Prioridad (deshabilitado, sin lógica aún) */}
+        {/* Prioridad */}
         <select value={priority}
           onChange={(e) => onPriorityChange(e.target.value as QuotePriority | "all")}
           className="h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
@@ -103,7 +118,42 @@ export default function QuoteFilters({
           <option>{QuotePriority.BAJA}</option>
         </select>
 
-       
+        {/* Filtro de pago */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setPaymentOpen((open) => !open)}
+            aria-expanded={paymentOpen}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-medium text-blue-700 transition hover:bg-blue-100"
+          >
+            <Filter size={18} />
+            {paymentLabel}
+            <ChevronDown size={16} className={paymentOpen ? "rotate-180" : ""} />
+          </button>
+
+          {paymentOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setPaymentOpen(false)} />
+              <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+                <p className="mb-2 text-sm font-medium text-slate-700">Filtro de pago:</p>
+                {PAYMENT_OPTIONS.map((option) => (
+                  <label key={option.value} className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-600">
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={payment === option.value}
+                      onChange={() => {
+                        onPaymentChange(option.value);
+                        setPaymentOpen(false);
+                      }}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
 
         {/* Limpiar */}
         <button

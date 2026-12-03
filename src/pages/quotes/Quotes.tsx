@@ -3,6 +3,8 @@ import Swal from "sweetalert2";
 
 import QuoteFilters from "../../components/quotes/QuoteFilters";
 import QuoteHeader from "../../components/quotes/QuoteHeader";
+import QuoteSummaryCards from "../../components/quotes/QuoteSummaryCards";
+import QuotePagination from "../../components/quotes/QuotePagination";
 import QuoteTable from "../../components/quotes/QuotesTable";
 import QuotePreviewModal from "../../components/quotes/QuotesPreviewModal";
 import QuoteFormModal, {
@@ -41,7 +43,9 @@ const Quotes = () => {
     setDateFrom,
     dateTo,
     setDateTo,
-    page,
+    payment,
+    setPayment,
+    summary,
     setPage,
     refetch,
     createQuote,
@@ -79,6 +83,7 @@ const Quotes = () => {
     setPriority("all");
     setDateFrom("");
     setDateTo("");
+    setPayment("all");
   };
 
   const handleCreate = async (payload: QuoteFormSavePayload) => {
@@ -303,8 +308,12 @@ const Quotes = () => {
         onPriorityChange={setPriority}
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
+        payment={payment}
+        onPaymentChange={setPayment}
         onClearFilters={handleClearFilters}
       />
+
+      <QuoteSummaryCards summary={summary} />
 
       {loading && <p className="text-sm text-slate-400">Cargando cotizaciones...</p>}
       {error && <p className="text-sm text-red-500">Error al cargar cotizaciones.</p>}
@@ -335,28 +344,8 @@ const Quotes = () => {
         />
       )}
 
-      {!loading && !error && pagination && pagination.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <p className="text-xs text-slate-400">
-            Página {pagination.page} de {pagination.totalPages} · {pagination.total} cotizaciones
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={!pagination.hasPrev}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-sm disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={!pagination.hasNext}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-sm disabled:opacity-40"
-            >
-              Siguiente
-            </button>
-          </div>
-        </div>
+      {!loading && !error && pagination && (
+        <QuotePagination pagination={pagination} onPageChange={setPage} />
       )}
 
       <QuoteFormModal

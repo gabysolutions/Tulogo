@@ -7,6 +7,7 @@ import {
   acceptQuote,
   addQuoteIva,
   addQuoteArticles,
+  getQuotesSummary,
 } from "../services/quote.service";
 import type {
   Quote,
@@ -18,6 +19,8 @@ import type {
   QuoteIvaResponse,
   QuoteAddArticlesPayload,
   QuoteAddArticlesResponse,
+  QuotePaymentFilter,
+  QuotesSummary,
 } from "../types/quote";
 
 interface UseQuotesResult {
@@ -35,6 +38,9 @@ interface UseQuotesResult {
   setDateFrom: (v: string) => void;
   dateTo: string;
   setDateTo: (v: string) => void;
+  payment: QuotePaymentFilter | "all";
+  setPayment: (v: QuotePaymentFilter | "all") => void;
+  summary: QuotesSummary | null;
   page: number;
   setPage: (v: number) => void;
   refetch: () => void;
@@ -59,7 +65,17 @@ export function useQuotes(): UseQuotesResult {
   const [priority, setPriority] = useState<QuotePriority | "all">("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [payment, setPayment] = useState<QuotePaymentFilter | "all">("all");
+  const [summary, setSummary] = useState<QuotesSummary | null>(null);
   const [page, setPage] = useState(1);
+
+  // Al cambiar un filtro se regresa a la primera página
+  const withPageReset =
+    <T,>(setter: (v: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   const fetchQuotes = useCallback(async () => {
     setLoading(true);
@@ -71,6 +87,7 @@ export function useQuotes(): UseQuotesResult {
         finalDate: dateTo || undefined,
         priority: priority !== "all" ? priority.toLowerCase() : undefined,
         status: status !== "all" ? status : undefined,
+        payment: payment !== "all" ? payment : undefined,
         page,
       });
       setQuotes(list);
@@ -80,61 +97,77 @@ export function useQuotes(): UseQuotesResult {
     } finally {
       setLoading(false);
     }
-  }, [search, status, priority, dateFrom, dateTo, page]);
+  }, [search, status, priority, dateFrom, dateTo, payment, page]);
 
   useEffect(() => {
     fetchQuotes();
   }, [fetchQuotes]);
 
+  const fetchSummary = useCallback(async () => {
+    try {
+      setSummary(await getQuotesSummary());
+    } catch {
+      setSummary(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSummary();
+  }, [fetchSummary]);
+
+  const refresh = useCallback(async () => {
+    await Promise.all([fetchQuotes(), fetchSummary()]);
+  }, [fetchQuotes, fetchSummary]);
+
   const create = useCallback(
     async (payload: QuoteCreatePayload) => {
       await createQuote(payload);
-      await fetchQuotes();
+      await refresh();
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   const update = useCallback(
     async (id: number, payload: QuoteUpdatePayload) => {
       await updateQuote(id, payload);
-      await fetchQuotes();
+      await refresh();
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   const remove = useCallback(
     async (id: number) => {
       await deleteQuote(id);
-      await fetchQuotes();
+      await refresh();
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   const accept = useCallback(
     async (id: number) => {
       const response = await acceptQuote(id);
-      await fetchQuotes();
+      await refresh();
       return response;
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   const addIva = useCallback(
     async (id: number) => {
       const response = await addQuoteIva(id);
-      await fetchQuotes();
+      await refresh();
       return response;
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   const addArticles = useCallback(
     async (id: number, payload: QuoteAddArticlesPayload) => {
       const response = await addQuoteArticles(id, payload);
-      await fetchQuotes();
+      await refresh();
       return response;
     },
-    [fetchQuotes]
+    [refresh]
   );
 
   return {
@@ -143,18 +176,21 @@ export function useQuotes(): UseQuotesResult {
     loading,
     error,
     search,
-    setSearch,
+    setSearch: withPageReset(setSearch),
     status,
-    setStatus,
+    setStatus: withPageReset(setStatus),
     priority,
-    setPriority,
+    setPriority: withPageReset(setPriority),
     dateFrom,
-    setDateFrom,
+    setDateFrom: withPageReset(setDateFrom),
     dateTo,
-    setDateTo,
+    setDateTo: withPageReset(setDateTo),
+    payment,
+    setPayment: withPageReset(setPayment),
+    summary,
     page,
     setPage,
-    refetch: fetchQuotes,
+    refetch: refresh,
     createQuote: create,
     updateQuote: update,
     deleteQuote: remove,
