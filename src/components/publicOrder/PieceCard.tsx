@@ -66,6 +66,24 @@ export function PieceCard({
     </Field>
   );
 
+  const quantityField = (
+  <Field label="Cantidad" htmlFor={id("qty")} error={errors.quantity} errId={id("qty-err")}>
+    <input
+      id={id("qty")}
+      type="number"
+      min={1}
+      step={1}
+      inputMode="numeric"
+      className="field text-center font-display text-xl"
+      value={piece.quantity}
+      aria-invalid={!!errors.quantity}
+      aria-describedby={errors.quantity ? id("qty-err") : undefined}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => onChange({ quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+    />
+  </Field>
+);
+
   return (
     <article
       id={`piece-${piece.uid}`}
@@ -117,25 +135,12 @@ export function PieceCard({
 
             {sizeField}
             {genderField}
+             <div className="col-span-2">{quantityField}</div>
           </>
         ) : (
           <>
             {sizeField}
-            <Field label="Cantidad" htmlFor={id("qty")} error={errors.quantity} errId={id("qty-err")}>
-              <input
-                id={id("qty")}
-                type="number"
-                min={1}
-                step={1}
-                inputMode="numeric"
-                className="field text-center font-display text-xl"
-                value={piece.quantity}
-                aria-invalid={!!errors.quantity}
-                aria-describedby={errors.quantity ? id("qty-err") : undefined}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => onChange({ quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-              />
-            </Field>
+           {quantityField}
 
             <div className="col-span-2">{genderField}</div>
           </>

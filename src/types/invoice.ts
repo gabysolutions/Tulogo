@@ -283,6 +283,7 @@ interface IssueInvoiceBase {
   
   cfdiUse?: string;
   paymentMethod: PaymentMethod;
+  paymentForm?: string;
 }
 
 export type IssueInvoicePayload =

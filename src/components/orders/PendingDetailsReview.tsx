@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, Inbox, X } from "lucide-react";
 import Swal from "sweetalert2";
-import type { Order, SubmittedOrderDetail } from "../../types/order";
+import { countPieces, type Order, type SubmittedOrderDetail } from "../../types/order";
 import { acceptOrderDetails, rejectOrderDetails } from "../../services/orderLink.service";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { GENDER_LABELS } from "../../constants/orderDetails";
@@ -51,9 +51,10 @@ function PendingForm({ order, linkId, details, onReviewed }: FormProps) {
   const [open, setOpen] = useState(details.length < COLLAPSE_FROM);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
 
-  const total = order.details.length + details.length;
-  const over = total > order.numberPieces;
-  const plural = details.length === 1 ? "pieza" : "piezas";
+const submittedPieces = countPieces(details);
+const total = countPieces(order.details) + submittedPieces;
+const over = total > order.numberPieces;
+const plural = submittedPieces === 1 ? "pieza" : "piezas";
 
   async function run(kind: "accept" | "reject") {
     const isAccept = kind === "accept";
@@ -63,7 +64,7 @@ function PendingForm({ order, linkId, details, onReviewed }: FormProps) {
       text: isAccept
         ? over
           ? `La orden pasará de ${order.numberPieces} piezas pedidas a ${total}.`
-          : `Se agregarán ${details.length} ${plural} a la orden.`
+          : `Se agregarán ${submittedPieces} ${plural} a la orden.`
         : "El cliente tendrá que capturarlas de nuevo con un link nuevo.",
       icon: isAccept ? "question" : "warning",
       showCancelButton: true,
@@ -149,6 +150,7 @@ function PendingForm({ order, linkId, details, onReviewed }: FormProps) {
               <th className="px-4 py-3">Número</th>
               <th className="px-4 py-3">Talla</th>
               <th className="px-4 py-3">Corte</th>
+              <th className="px-4 py-3">Cant.</th>
               <th className="px-4 py-3 text-left">Observación</th>
             </tr>
           </thead>
@@ -167,6 +169,7 @@ function PendingForm({ order, linkId, details, onReviewed }: FormProps) {
                   </span>
                 </td>
                 <td className="text-center">{GENDER_LABELS[d.gender]}</td>
+                <td className="text-center font-medium">{d.quantity ?? 1}</td>
                 <td className="px-4 py-3 text-sm text-slate-500">{d.observation || "-"}</td>
               </tr>
             ))}
