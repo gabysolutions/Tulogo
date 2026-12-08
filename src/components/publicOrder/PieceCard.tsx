@@ -145,32 +145,31 @@ export function PieceCard({
             <div className="col-span-2">{genderField}</div>
           </>
         )}
-
         {articles.length > 1 && (() => {
-          const selectable = articles.filter((a) => a.id === piece.articleId || a.used < a.quota);
-
+          const selected = articles.find((a) => a.id === piece.orderResumeId);
           return (
             <div className="col-span-2">
-              <Field label="Artículo" htmlFor={id("art")} error={errors.articleId} errId={id("art-err")}>
+              <Field label="Diseño" htmlFor={id("art")} error={errors.articleId} errId={id("art-err")}>
                 <select
                   id={id("art")}
                   className="field"
-                  value={piece.articleId ?? ""}
+                  value={piece.orderResumeId ?? ""}
                   aria-invalid={!!errors.articleId}
                   aria-describedby={errors.articleId ? id("art-err") : undefined}
-                  onChange={(e) => onChange({ articleId: e.target.value ? Number(e.target.value) : null })}
+                  onChange={(e) => onChange({ orderResumeId: e.target.value ? Number(e.target.value) : null })}
                 >
                   <option value="">Elegir…</option>
-                  {selectable.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} · {a.used >= a.quota ? "completo" : `faltan ${a.quota - a.used}`}
-                    </option>
-                  ))}
+                  {articles.map((a) => {
+                    const full = a.used >= a.quota;
+                    return (
+                      <option key={a.id} value={a.id} disabled={full && a.id !== piece.orderResumeId}>
+                        {a.name} ({a.used}/{a.quota}{full ? " ✓ Completo" : ""})
+                      </option>
+                    );
+                  })}
                 </select>
-                {selectable.length === 0 && piece.articleId == null && (
-                  <span className="text-xs text-muted-foreground">
-                    Ya capturaste todas las piezas de la orden.
-                  </span>
+                {selected?.designImg && (
+                  <img src={selected.designImg} alt={selected.name} className="mt-2 h-20 rounded-lg object-contain" />
                 )}
               </Field>
             </div>

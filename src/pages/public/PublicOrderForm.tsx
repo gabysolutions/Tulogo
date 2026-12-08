@@ -62,7 +62,7 @@ function OrderForm({ token }: { token: string }) {
   const blank = useCallback(
     (o: PublicOrder, from?: Partial<DraftPiece>): DraftPiece => ({
       uid: uid(),
-      articleId: o.articles.length === 1 ? o.articles[0]!.articleId : (from?.articleId ?? null),
+     orderResumeId: o.articles.length === 1 ? o.articles[0]!.id : (from?.orderResumeId ?? null),
       nickname: "",
       number: "",
       size: from?.size ?? "",
@@ -86,7 +86,7 @@ function OrderForm({ token }: { token: string }) {
         } catch { /* ignore */ }
         setPieces(
           restored?.length
-            ? restored.map((p) => ({ ...p, quantity: p.quantity ?? 1 }))
+            ? restored.map((p) => ({ ...p, quantity: p.quantity ?? 1, orderResumeId: p.orderResumeId ?? null }))
             : [blank(o)],
         );
         loaded.current = true;
@@ -113,70 +113,67 @@ function OrderForm({ token }: { token: string }) {
   );
 
   
-  const totalPieces = useMemo(
-    () => pieces.reduce((sum, p) => sum + (isCustom ? 1 : p.quantity), 0),
-    [pieces, isCustom],
-  );
+ const totalPieces = useMemo(
+  () => pieces.reduce((sum, p) => sum + p.quantity, 0),
+  [pieces],
+);
 
-  const articleOptions = useMemo<ArticleOption[]>(() => {
-    if (!order) return [];
-    return order.articles.map((a) => ({
-      id: a.articleId,
-      name: `${a.article} ${a.category}`,
-      quota: Math.max(a.amount - a.piecesRegistered, 0),
-      used: pieces
-        .filter((p) => p.articleId === a.articleId)
-        .reduce((sum, p) => sum + (isCustom ? 1 : p.quantity), 0),
-    }));
-  }, [order, pieces, isCustom]);
+const articleOptions = useMemo<ArticleOption[]>(() => {
+  if (!order) return [];
+  return order.articles.map((a, i) => ({
+    id: a.id,
+    name: `Diseño ${i + 1}: ${a.article}${a.teamName ? ` - ${a.teamName}` : ""}`,
+    designImg: a.designImg,
+    quota: Math.max(a.amount - a.piecesRegistered, 0),
+    used: pieces
+      .filter((p) => p.orderResumeId === a.id)
+      .reduce((sum, p) => sum + p.quantity, 0),
+  }));
+}, [order, pieces]);
 
   const errors = useMemo(() => {
     const map: Record<string, PieceErrors> = {};
     if (!order) return map;
 
-    const usedByArticle = new Map<number, number>();
-    for (const p of pieces) {
-      if (p.articleId != null) {
-        usedByArticle.set(
-          p.articleId,
-          (usedByArticle.get(p.articleId) ?? 0) + (isCustom ? 1 : p.quantity),
-        );
+   const usedByDesign = new Map<number, number>();
+for (const p of pieces) {
+  if (p.orderResumeId != null) {
+    usedByDesign.set(p.orderResumeId, (usedByDesign.get(p.orderResumeId) ?? 0) + p.quantity);
+  }
+}
+
+for (const p of pieces) {
+  const e: PieceErrors = {};
+  if (!p.size) e.size = "La talla es obligatoria";
+  if (p.orderResumeId == null) e.articleId = "Elige un diseño";
+
+  if (!isCustom) {
+    if (!Number.isInteger(p.quantity) || p.quantity < 1) {
+      e.quantity = "Mínimo 1";
+    } else {
+      const art = order.articles.find((a) => a.id === p.orderResumeId);
+      const quota = art ? Math.max(art.amount - art.piecesRegistered, 0) : 0;
+      if (art && (usedByDesign.get(art.id) ?? 0) > quota) {
+        e.quantity = `Excede las ${quota} piezas de este diseño`;
       }
     }
-
-    for (const p of pieces) {
-      const e: PieceErrors = {};
-      if (!p.size) e.size = "La talla es obligatoria";
-      if (p.articleId == null) e.articleId = "Elige un artículo";
-
-      if (!isCustom) {
-        if (!Number.isInteger(p.quantity) || p.quantity < 1) {
-          e.quantity = "Mínimo 1";
-        } else {
-          const art = order.articles.find((a) => a.articleId === p.articleId);
-          const quota = art ? Math.max(art.amount - art.piecesRegistered, 0) : 0;
-          if (art && (usedByArticle.get(art.articleId) ?? 0) > quota) {
-            e.quantity = `Excede las ${quota} piezas de este artículo`;
-          }
-        }
-      }
-
-      if (Object.keys(e).length) map[p.uid] = e;
-    }
+  }
+  if (Object.keys(e).length) map[p.uid] = e;
+}
     return map;
   }, [pieces, order, isCustom]);
 
   const duplicates = useMemo(() => {
     if (!isCustom) return new Set<string>();
     const counts = new Map<string, number>();
-    const key = (p: DraftPiece) => `${p.articleId}|${p.gender}|${p.number}`;
+   const key = (p: DraftPiece) => `${p.orderResumeId}|${p.gender}|${p.number}`;
     pieces.forEach((p) => p.number && counts.set(key(p), (counts.get(key(p)) ?? 0) + 1));
     return new Set(pieces.filter((p) => p.number && (counts.get(key(p)) ?? 0) > 1).map((p) => p.uid));
   }, [pieces, isCustom]);
 
-  const filled = isCustom
-    ? pieces.filter((p) => p.size && p.number).length
-    : pieces.filter((p) => p.size).reduce((sum, p) => sum + p.quantity, 0);
+ const filled = pieces
+  .filter((p) => p.size)
+  .reduce((sum, p) => sum + p.quantity, 0);
 
   if (view === "loading") return <LoadingSkeleton />;
   if (view === "notfound")
@@ -230,15 +227,19 @@ function OrderForm({ token }: { token: string }) {
     setSending(true);
     setSendError(null);
     try {
-      const details: OrderDetailItemPayload[] = pieces.map((p) => ({
-        articleId: p.articleId as number,
-        nickname: isCustom ? p.nickname.trim().toUpperCase() : "",
-        number: isCustom ? p.number : "",
-        size: p.size,
-        gender: p.gender,
-        quantity: isCustom ? 1 : p.quantity,
-        observation: isCustom ? p.observation.trim() : "",
-      }));
+     const details: OrderDetailItemPayload[] = pieces.map((p) => {
+        const art = o.articles.find((a) => a.id === p.orderResumeId)!;
+        return {
+          orderResumeId: art.id,
+          articleId: art.articleId,
+          nickname: isCustom ? p.nickname.trim().toUpperCase() : "",
+          number: isCustom ? p.number : "",
+          size: p.size,
+          gender: p.gender,
+          quantity: p.quantity,
+          observation: isCustom ? p.observation.trim() : "",
+        };
+      });
       await addOrderDetails(token, { details });
       localStorage.removeItem(draftKey);
       setView("success");

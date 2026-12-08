@@ -82,12 +82,14 @@ function mapImages(imgs: OrderByIdDTO["imgs"]): string[] {
 
 function mapOrder(dto: OrderByIdDTO): Order {
   const articles = (dto.articles ?? []).map((a) => ({
+    id: a.id,
     articleId: a.articleId,
     article: a.article,
     category: a.category,
     fabricType: a.fabric_type,
     designImg: a.design_img,
     amount: a.amount,
+    teamName: a.team_name ?? null,
   }));
   const articleById = new Map(articles.map((a) => [a.articleId, a]));
 
@@ -111,6 +113,7 @@ function mapOrder(dto: OrderByIdDTO): Order {
      sending: Number(dto.sending ?? 0),
     details: (dto.details ?? []).map((d) => ({
       id: d.id,
+      orderResumeId: d.order_resume_id ?? null,
       articleId: d.articleId,
       article: d.article,
       category: d.category,

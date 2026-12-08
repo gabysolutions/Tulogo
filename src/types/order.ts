@@ -88,6 +88,8 @@ export type OrderGender =  "Dama"| "Caballero"| "Unisex";
 
 
 export interface OrderArticleDTO {
+  id: number;
+  team_name: string | null
   articleId: number;
   article: string;
   category: string;
@@ -97,6 +99,8 @@ export interface OrderArticleDTO {
 }
 
 export interface OrderArticle {
+   id: number;
+  teamName: string | null;
   articleId: number;
   article: string;
   category: string;
@@ -148,6 +152,7 @@ export interface GetOrdersResponseDTO {
 
 export interface OrderDetailItemDTO {
   id: number;
+  order_resume_id: number | null;
   articleId: number;
   article: string;
   category: string;
@@ -228,6 +233,7 @@ export interface OrderCards {
 
 export interface OrderDetailItem {
   id: number;
+  orderResumeId: number | null;
   articleId: number;
   article: string;
   category: string;
@@ -277,12 +283,13 @@ export function isCompleted(order: Order | OrderListItem): boolean {
 }
 
 export interface AddOrderDetailPayload {
+  orderResumeId: number;
   articleId: number;
   nickname?: string;
   number?: string;
   size: OrderSize;
   gender: OrderGender;
-   quantity?: number;
+  quantity?: number;
   observation?: string;
 }
 
@@ -336,6 +343,7 @@ export interface GetProductionOrdersParams extends GetOrdersParams {
 
 export interface SubmittedOrderDetailDTO {
   id: number;
+  order_resume_id?: number | null;
   linkId: number;
   orderId: number;
   articleId: number;

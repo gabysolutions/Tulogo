@@ -14,6 +14,8 @@ interface PublicOrderDTO {
     client: string;
      type: OrderType;
     articles: {
+      id: number;
+      team_name: string | null;
       articleId: number;
       article: string;
       category: string;
@@ -40,6 +42,8 @@ export async function getOrderByToken(token: string): Promise<PublicOrder> {
     type: data.order.type,
     expiresAt: data.expiresIn,
     articles: data.order.articles.map((a) => ({
+       id: a.id,
+      teamName: a.team_name ?? null,
       articleId: a.articleId,
       article: a.article,
       category: a.category,

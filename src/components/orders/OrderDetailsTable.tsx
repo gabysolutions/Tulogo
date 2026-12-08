@@ -32,7 +32,7 @@ const GENDERS: { value: OrderGender; label: string }[] = [
 ];
 
 const EMPTY_ADD_FORM = {
-  articleId: "" as number | "",
+  orderResumeId: "" as number | "",
   nickname: "",
   number: "",
   size: "" as OrderSize | "",
@@ -53,8 +53,20 @@ const EMPTY_EDIT_FORM = {
 
 export default function OrderDetailsTable({ order, onAddDetail, onUpdateDetail, onRemoveDetail,onRefresh }: Props) {
   const { articles } = useArticles();
-  const orderArticles = order.articles.map((a) => ({ id: a.articleId, article: a.article }));
+     const designs = order.articles.map((a, i) => {
+    const captured = order.details
+      .filter((d) => d.orderResumeId === a.id)
+      .reduce((sum, d) => sum + (d.quantity ?? 1), 0);
+    const remaining = Math.max(a.amount - captured, 0);
+    const name = `Diseño ${i + 1}: ${a.article}${a.teamName ? ` - ${a.teamName}` : ""}`;
 
+    return {
+      ...a,
+      remaining,
+      name,
+      label: `${name} (${captured}/${a.amount}${remaining === 0 ? " ✓ Completo" : ""})`,
+    };
+  })
   
   const orderArticleIds = new Set(order.articles.map((a) => a.articleId));
   const templateArticles = articles.filter((a) => orderArticleIds.has(a.id));
@@ -66,7 +78,7 @@ export default function OrderDetailsTable({ order, onAddDetail, onUpdateDetail, 
   const [manualOpen, setManualOpen] = useState(false);
   const [addForm, setAddForm] = useState({
     ...EMPTY_ADD_FORM,
-    articleId: orderArticles.length === 1 ? orderArticles[0].id : ("" as number | ""),
+     orderResumeId: designs.length === 1 ? designs[0].id : ("" as number | ""),
   });
   const [addError, setAddError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -84,23 +96,27 @@ export default function OrderDetailsTable({ order, onAddDetail, onUpdateDetail, 
 const captured = order.details.reduce((sum, d) => sum + (d.quantity ?? 1), 0);
 const missing = order.numberPieces - captured;
 const complete = missing <= 0;
- 
+  const selectedDesign = designs.find((d) => d.id === addForm.orderResumeId && d.remaining > 0);
+
   function patchAddForm(patch: Partial<typeof EMPTY_ADD_FORM>) {
     setAddForm((prev) => ({ ...prev, ...patch }));
     setAddError(null);
   }
 
  async function handleAddSubmit() {
-  if (!addForm.articleId) return setAddError("Selecciona el artículo.");
+   if (!selectedDesign) return setAddError("Selecciona el diseño.");
   if (!addForm.size) return setAddError("Selecciona la talla.");
   if (!addForm.gender) return setAddError("Selecciona el corte.");
   if (!Number.isInteger(addForm.quantity) || addForm.quantity < 1)
     return setAddError("La cantidad debe ser un entero mayor a 0.");
-
+  if (addForm.quantity > selectedDesign.remaining)
+    
+    return setAddError(`A este diseño solo le faltan ${selectedDesign.remaining} pieza(s).`);
   setSubmitting(true);
   try {
     await onAddDetail({
-      articleId: Number(addForm.articleId),
+      orderResumeId: selectedDesign.id,
+      articleId: selectedDesign.articleId,
       nickname: isCustom ? addForm.nickname.trim() || undefined : undefined,
       number: isCustom ? addForm.number.trim() || undefined : undefined,
       size: addForm.size,
@@ -108,7 +124,7 @@ const complete = missing <= 0;
       quantity: addForm.quantity,
       observation: isCustom ? addForm.observation.trim() || undefined : undefined,
     });
-    setAddForm({ ...EMPTY_ADD_FORM, articleId: addForm.articleId });
+    setAddForm({ ...EMPTY_ADD_FORM, orderResumeId: selectedDesign.id });
       setAddError(null);
       Swal.fire({
         title: "Pieza agregada",
@@ -297,14 +313,14 @@ const complete = missing <= 0;
       {isConfiguring && manualOpen && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-          <select
-            value={addForm.articleId}
-            onChange={(e) => patchAddForm({ articleId: e.target.value ? Number(e.target.value) : "" })}
+        <select
+            value={selectedDesign?.id ?? ""}
+            onChange={(e) => patchAddForm({ orderResumeId: e.target.value ? Number(e.target.value) : "" })}
             className="col-span-2 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
           >
-            <option value="">Artículo</option>
-            {orderArticles.map((a) => (
-              <option key={a.id} value={a.id}>{a.article}</option>
+            <option value="">Diseño</option>
+            {designs.map((d) => (
+               <option key={d.id} value={d.id} disabled={d.remaining === 0}>{d.label}</option>
             ))}
           </select>
 
@@ -353,7 +369,7 @@ const complete = missing <= 0;
             onChange={(e) => patchAddForm({ gender: e.target.value as OrderGender })}
             className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
           >
-            <option value="">Unisex</option>
+            
             {GENDERS.map((g) => (<option key={g.value} value={g.value}>{g.label}</option>))}
           </select>
 
@@ -366,7 +382,9 @@ const complete = missing <= 0;
             />
           )}
         </div>
-
+              {selectedDesign?.designImg && (
+            <img src={selectedDesign.designImg} alt="Diseño seleccionado" className="mt-3 h-24 rounded-lg object-contain" />
+          )}
           {addError && (
             <p className="mt-2 flex items-center gap-1.5 text-xs text-red-600">
               <AlertTriangle size={13} /> {addError}
@@ -445,13 +463,14 @@ const complete = missing <= 0;
                <th className="px-4 py-3">Cantidad</th>
               <th className="px-4 py-3">Corte</th>
               <th className="px-4 py-3">Observaciones </th>
+              <th className="px-4 py-3">Acciones</th>
             </tr>
           </thead>
 
           <tbody>
             {order.details.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-sm text-gray-400 border-b border-gray-200">
+                <td colSpan={8} className="py-12 text-center text-sm text-gray-400 border-b border-gray-200">
                   Aún no hay prendas capturadas.
                 </td>
               </tr>
@@ -462,6 +481,7 @@ const complete = missing <= 0;
                     <td className="px-4 py-3">
                       <div className="font-medium">{detail.article}</div>
                       <div className="text-xs text-gray-500">{detail.category}</div>
+                  
                     </td>
 
                     <td className="px-2 py-3">
@@ -548,6 +568,9 @@ const complete = missing <= 0;
                     <td className="px-4 py-3">
                       <div className="font-medium">{detail.article}</div>
                       <div className="text-xs text-gray-500">{detail.category}</div>
+                       <div className="text-xs text-blue-600">
+                        {designs.find((d) => d.id === detail.orderResumeId)?.name ?? "Sin diseño ligado"}
+                      </div>
                     </td>
                     <td className="px-4 py-3">{detail.nickname}</td>
                     <td className="text-center">{detail.number ?? "-"}</td>

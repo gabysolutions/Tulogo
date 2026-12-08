@@ -11,6 +11,7 @@ export interface MessageResponse {
 }
 
 export interface OrderDetailItemPayload {
+  orderResumeId: number;
   articleId: number;
   nickname: string;
   number: string; 
@@ -25,6 +26,8 @@ export interface AddOrderDetailsPayload {
 }
 
 export interface PublicOrderArticle {
+   id: number;             
+  teamName: string | null;
   articleId: number;
   article: string;
   category: string;
@@ -45,6 +48,7 @@ export interface PublicOrder {
 export interface ArticleOption {
   id: number;
   name: string;
+  designImg: string;  
   quota: number; 
   used: number; 
 }
@@ -56,7 +60,7 @@ export interface GenderOption {
 
 export interface DraftPiece {
   uid: string;
-  articleId: number | null;
+  orderResumeId: number | null; 
   nickname: string;
   number: string;
   size: string;
