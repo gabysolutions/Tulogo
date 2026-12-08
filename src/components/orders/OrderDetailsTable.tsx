@@ -10,7 +10,6 @@ import type {
   UpdateOrderDetailPayload,
 } from "../../types/order";
 import { GenerateOrderLink } from "./GenerateOrderLink";
-import { useArticles } from "../../hooks/useArticles";
 import { downloadOrderDetailsTemplate, parseOrderDetailsFile } from "../../utils/orderDetailsExcel";
 import { PendingDetailsReview } from "./PendingDetailsReview";
 import { ORDER_TYPE } from "../../types/order";
@@ -52,7 +51,7 @@ const EMPTY_EDIT_FORM = {
 };
 
 export default function OrderDetailsTable({ order, onAddDetail, onUpdateDetail, onRemoveDetail,onRefresh }: Props) {
-  const { articles } = useArticles();
+ 
      const designs = order.articles.map((a, i) => {
     const captured = order.details
       .filter((d) => d.orderResumeId === a.id)
@@ -68,8 +67,7 @@ export default function OrderDetailsTable({ order, onAddDetail, onUpdateDetail, 
     };
   })
   
-  const orderArticleIds = new Set(order.articles.map((a) => a.articleId));
-  const templateArticles = articles.filter((a) => orderArticleIds.has(a.id));
+  
 
   const [importing, setImporting] = useState(false);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -239,7 +237,7 @@ const complete = missing <= 0;
   });
 
   try {
-    const { details, errors } = await parseOrderDetailsFile(file, templateArticles);
+    const { details, errors } = await parseOrderDetailsFile(file, designs);
     let successCount = 0;
     const failedRows: string[] = [...errors];
 
@@ -299,7 +297,7 @@ const complete = missing <= 0;
         <input ref={fileInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} />
 
         <button
-          onClick={() => downloadOrderDetailsTemplate(templateArticles, order.quoteId)}
+          onClick={() => downloadOrderDetailsTemplate(designs, order.quoteId)}
           className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-gray-100"
         >
           <Download size={16} />
