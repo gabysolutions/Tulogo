@@ -113,9 +113,18 @@ export interface QuoteIvaResponse {
   message: string;
 }
 
+export interface QuoteAddArticlePayload {
+  quoteDetailId: number;
+  articleId: number;
+  fabricType: number;
+  amount: number;
+  unitPrice: number;
+  subtotal: number;
+}
+
 export interface QuoteAddArticlesPayload {
   totalAdded: number;
-  articles: QuoteArticlePayload[];
+  articles: QuoteAddArticlePayload[];
 }
 
 export interface QuoteAddArticlesResponse {

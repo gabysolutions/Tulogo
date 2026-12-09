@@ -12,7 +12,10 @@ import type {
   QuoteStatus,
   QuoteAcceptResponse,
     QuoteIvaResponse,
-    QuoteArticlePayload,QuotePaymentFilter,QuotesSummary
+    QuoteArticlePayload,
+    QuotePaymentFilter,
+    QuotesSummary,
+     QuoteAddArticlePayload,
 } from "../types/quote";
 
 
@@ -225,7 +228,14 @@ function buildUpdateBody(payload: QuoteUpdatePayload) {
 function buildAddArticlesBody(payload: QuoteAddArticlesPayload) {
   return {
     totalAdded: payload.totalAdded,
-    articles: buildArticles(payload.articles),
+    articles: payload.articles.map((a: QuoteAddArticlePayload) => ({
+      quoteDetailId: a.quoteDetailId,
+      articleId: a.articleId,
+      fabricType: a.fabricType,
+      amount: a.amount,
+      unitPrice: a.unitPrice,
+      subtotal: a.subtotal,
+    })),
   };
 }
 

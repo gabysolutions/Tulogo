@@ -12,6 +12,7 @@ export interface AddArticlesSavePayload {
   quoteId: number;
   totalAdded: number;
   items: {
+    quoteDetailId: number;
     articleId: number | null;
     fabricTypeId: number | null;
     qty: number;
@@ -71,9 +72,9 @@ export default function AddArticlesModal({
 
   if (!quote) return null;
 
-  const setQty = (detailId: number, value: number, currentQty: number) => {
+const setQty = (detailId: number, value: number, currentQty: number) => {
   const n = Math.trunc(value) || 0;
-  setQtys((prev) => ({ ...prev, [detailId]: Math.max(-currentQty, n) }));
+  setQtys((prev) => ({ ...prev, [detailId]: Math.max(-(currentQty - 1), n) }));
 };
 
   const selected = rows.filter((r) => (qtys[r.detailId] ?? 0) !== 0);
@@ -97,6 +98,7 @@ export default function AddArticlesModal({
         quoteId: quote.id,
         totalAdded,
         items: selected.map((r) => ({
+          quoteDetailId: r.detailId,
           articleId: r.articleId,
           fabricTypeId: r.fabricTypeId,
           qty: qtys[r.detailId],

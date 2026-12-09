@@ -266,6 +266,7 @@ const Quotes = () => {
       const { message } = await addQuoteArticles(payload.quoteId, {
         totalAdded: payload.totalAdded,
         articles: payload.items.map((i) => ({
+            quoteDetailId: i.quoteDetailId,
           articleId: i.articleId!,
           fabricType: i.fabricTypeId!,
           amount: i.qty,
